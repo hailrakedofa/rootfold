@@ -2,15 +2,15 @@
 
 **Verify one download without revealing the rest of the folder.** Rootfold is a local file integrity checker for people sending datasets, publishing releases or delivering design files. Turn a set of files into one Ethereum-compatible Merkle root. Give a recipient a small proof for a single file or a manifest for the whole delivery. File bytes never leave the browser.
 
-[Download the ZIP](https://github.com/hailrakedofa/rootfold/archive/refs/heads/main.zip) · [Standalone HTML](./Rootfold.html) · [Proof format and test vector](./docs/format.md)
+[Open Rootfold.html](./Rootfold.html) → **Download raw file** · [Source ZIP](https://github.com/hailrakedofa/rootfold/archive/refs/heads/main.zip) · [Proof format and test vector](./docs/format.md)
 
 ![Rootfold highlighting the three hashes needed to prove a single CSV belongs to eight sample files](./docs/explorer.jpg)
 
 ## Quick start
 
-1. Extract the ZIP and double-click **Rootfold.html** in a modern browser. Alternatively, open the standalone HTML link above and click **Download raw file** in GitHub. You can disconnect from the network before opening it.
-2. Click **Try a change**. A single value in frame 23 of `light-curve.csv` changes, without changing the file size. The other seven files still match.
-3. Select **Inspect path** to compare the original and recomputed hashes up to the root. Click **Restore original** to verify the sample again.
+1. Double-click the downloaded **Rootfold.html** to open it in a modern browser. You can go offline first. If you downloaded the source ZIP instead, extract it before opening the HTML.
+2. Click **Try a change**. One value in frame 23 of `light-curve.csv` changes without changing the file size.
+3. In **Files**, click **Differences**. The list drops from eight files to one. **Inspect path** shows where the hashes diverge. Click **Restore original** to verify the sample again.
 
 No server, account, wallet, browser extension, network call or installation is required. The sample is synthetic, generated locally, and pre-fills its own root for demonstration only.
 
@@ -19,6 +19,12 @@ No server, account, wallet, browser extension, network call or installation is r
 **You publish:** Choose files or drop them onto the workspace. Copy the root to a trusted channel independent of the download, such as a signed release note or a known contract. Select a row and save its proof, or save the manifest for all files. Send the original file(s) separately.
 
 **You receive:** Choose **Verify files**. Open the JSON, paste the independently obtained root, then select your local copies. Missing, unexpected and changed files are listed separately. Select a row for its path or save the comparison as a report. If you have the complete collection and the root alone, choose **Check without JSON**.
+
+### Reviewing a large delivery
+
+Use **Find a file** to search by part of a name. Search ignores case; verification still checks the exact normalized name. If some files match and others do not, **Differences** hides the matches. Combine both filters to investigate one group, such as changed, missing or extra `.csv` files. Press Enter in the search box to focus the selected result, then use ↑, ↓, Home or End to navigate the visible rows. Escape in the search box clears the query without changing **Differences**.
+
+**Filtering only changes the view.** The root, manifest and saved report still cover the full set, including hidden rows. To share just one file’s proof, select that file in **Create proof** and choose **Save file proof**.
 
 | What travels | What it discloses |
 | --- | --- |
@@ -52,7 +58,7 @@ npm run test:browser
 npm run test:a11y
 ```
 
-Set `CHROMIUM` to a compatible local executable to skip the Playwright browser download. The browser tests open the actual HTML over `file://` with networking offline. They cover downloads, fresh-tab import, edits with identical lengths, a forged proof, bad roots, keyboard navigation, resizing down to 320 px, cancellation, and file selection. The accessibility suite checks twelve views with axe-core; an automated pass is not a substitute for manual accessibility testing.
+Set `CHROMIUM` to a compatible local executable to skip the Playwright browser download. The browser tests open the actual HTML over `file://` with networking offline. They cover downloads, fresh-tab import, edits with identical lengths, a forged proof, bad roots, keyboard navigation, resizing down to 320 px, cancellation, and file selection. The browser suite also filters a 1,024-file delivery with a same-length edit and a rename, and checks that hidden rows survive in exports. The accessibility suite checks eighteen views with axe-core; an automated pass is not a substitute for manual accessibility testing.
 
 For a separate cross-check against the reference implementation, install it into an isolated directory:
 
