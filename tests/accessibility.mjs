@@ -31,6 +31,13 @@ try {
     await page.click('#demo');
     await page.locator('.changed').waitFor();
     await inspect(page,width+' mismatch');
+    await page.click('#differences');
+    await inspect(page,width+' differences only');
+    await page.fill('#find','not-here');
+    await inspect(page,width+' no results');
+    await page.click('#clear-filters');
+    await page.fill('#find','light');
+    await inspect(page,width+' name search');
     await page.click('#inspect');
     await inspect(page,width+' proof details');
     await page.keyboard.press('Escape');
