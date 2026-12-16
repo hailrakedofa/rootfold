@@ -73,11 +73,22 @@ h2 { font-size:19px; letter-spacing:-.45px; line-height:1.25; font-weight:600 }
 .files-head h2 { display:flex; align-items:center; gap:10px }
 #count { font:500 13px/1.75 var(--mono); padding:0 7px; border-radius:7px; color:#50615a; background:#eef2ed }
 #example { color:#465f33; background:#edf5e2; border:1px solid #dae9ce; font-size:12px; border-radius:30px; padding:4px 10px; font-weight:550 }
+#filters { display:flex; gap:8px; margin:0 5px 14px }
+.find { position:relative; display:flex; align-items:center; min-width:0; flex:1 }
+.find .ico { position:absolute; left:10px; color:var(--muted); pointer-events:none }
+#find,#differences { min-height:39px; border:1px solid #cfd7ce; border-radius:9px }
+#find { width:100%; padding:4px 9px 4px 33px; font-size:14px; background:#fafbf8 }
+#find::placeholder { color:var(--muted); opacity:1 }
+#differences { flex:none; padding:0 11px; color:var(--green); font-size:13px; gap:6px }
+#differences[aria-pressed=true] { color:white; background:var(--green); border-color:var(--green) }
+#no-results { text-align:center; color:var(--muted); font-size:14px; padding:28px 0 }
+#no-results .link-btn { margin:6px 0 0 }
 #file-list { position:relative; overflow:auto; padding:4px; margin:-4px; flex:1; min-height:0; max-height:478px; scrollbar-width:thin; scrollbar-color:#c5d4ca transparent }
+#file-list.large { --rank:30px }
 .row { display:flex; align-items:center; gap:4px }
 .row+.row { margin-top:3px }
 .file {
-  display:grid; flex:1; grid-template-columns:22px 34px 1fr max-content;
+  display:grid; flex:1; grid-template-columns:var(--rank,22px) 34px 1fr max-content;
   text-align:left; gap:10px; padding:0 12px; width:100%; height:55px;
   border:1px solid transparent; border-radius:10px;
 }
@@ -229,7 +240,7 @@ dialog p { font-size:14.5px; color:#4d6259; line-height:1.55; margin:8px 0 }
 @media (max-width:1150px) {
   .wrap { width:calc(100% - 56px) }
   #board { gap:15px; grid-template-columns:minmax(318px,.69fr) minmax(0,1fr) }
-  .file { gap:6px; padding:0 9px; grid-template-columns:19px 32px 1fr max-content }
+  .file { gap:6px; padding:0 9px; grid-template-columns:var(--rank,19px) 32px 1fr max-content }
   .file bdi { font-size:14px }
   .files { padding-inline:9px }
   .diagram { padding-inline:20px; min-height:335px }
@@ -252,10 +263,12 @@ dialog p { font-size:14.5px; color:#4d6259; line-height:1.55; margin:8px 0 }
   .intro-actions { margin:0 }
   #board { grid-template-columns:minmax(0,1fr) }
   .visual { grid-row:1; gap:12px }
+  #find { font-size:16px }
+  #find,#differences { min-height:44px }
   .files { grid-row:2; padding-inline:12px }
   #file-list { flex:none; max-height:436px }
   .files-head { min-height:59px }
-  .file { height:49px; gap:12px; padding:0 13px; grid-template-columns:24px 35px 1fr max-content }
+  .file { height:49px; gap:12px; padding:0 13px; grid-template-columns:var(--rank,24px) 35px 1fr max-content }
   .file bdi { font-size:15px }
   #setup { grid-template-columns:1fr 1fr; gap:13px }
   .pin { grid-column:1 / -1; grid-row:2; min-width:0 }
@@ -303,7 +316,7 @@ dialog p { font-size:14.5px; color:#4d6259; line-height:1.55; margin:8px 0 }
   #board { gap:12px }
   .files { padding-inline:8px; border-radius:14px }
   .files-head { padding-inline:9px }
-  .file { gap:7px; grid-template-columns:20px 32px 1fr max-content; padding:0 10px; height:52px }
+  .file { gap:7px; grid-template-columns:var(--rank,20px) 32px 1fr max-content; padding:0 10px; height:52px }
   .file bdi { font-size:14px }
   #file-list { max-height:448px }
   .list-foot { margin:9px 0 0; padding-inline:7px }
@@ -328,8 +341,10 @@ dialog p { font-size:14.5px; color:#4d6259; line-height:1.55; margin:8px 0 }
   .actions button,.step button { font-size:12.6px; padding-inline:6px; gap:4px }
   .actions .ico,.step .ico { width:15px; height:15px }
   .legend { gap:6px; font-size:10.5px }
+  #filters { margin-inline:2px }
+  #differences { padding:0 7px; gap:4px }
   .chart-end .link-btn { font-size:11px; padding-inline:3px; margin-right:-3px }
-  .file { gap:6px; padding-inline:7px; grid-template-columns:17px 28px 1fr max-content }
+  .file { gap:6px; padding-inline:7px; grid-template-columns:var(--rank,17px) 28px 1fr max-content }
   .kind { width:27px; height:29px }
   .file bdi { font-size:13px }
   .size,.num { font-size:11px }
