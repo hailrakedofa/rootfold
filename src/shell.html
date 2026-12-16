@@ -38,7 +38,7 @@
   <section id="setup" aria-label="Verification inputs" hidden>
     <div class="step">
       <span class="step-num">1</span>
-      <div><label for="load">Proof or manifest</label><button id="load" class="outline"><span data-i="upload"></span>Open JSON</button></div>
+      <div><label for="load" id="source-label">Proof or manifest</label><button id="load" class="outline"><span data-i="upload"></span>Open JSON</button></div>
     </div>
     <div class="step pin">
       <span class="step-num">2</span>
@@ -66,7 +66,8 @@
     <span data-i="folder"></span>
     <h2 id="empty-title">Drop files here</h2>
     <p id="empty-copy"></p>
-    <button class="outline" id="empty-action">Choose files</button>
+    <div class="actions start"><button class="outline" id="empty-action">Choose files</button>
+    <button id="direct" class="link-btn" hidden>Check without JSON</button></div>
   </section>
   <div id="board">
     <section class="paper files" aria-label="Files">
@@ -102,6 +103,7 @@
           <button id="copy" class="link-btn"><span data-i="copy"></span>Copy root</button>
         </div>
         <code id="root" dir="ltr"></code>
+        <div id="recomputed" hidden><span class="eyebrow">WITH THIS COPY INSTEAD</span><code id="alternate" dir="ltr"></code></div>
         <div class="actions share">
           <button class="solid" id="proof"><span data-i="download"></span>Save file proof</button>
           <button class="outline" id="manifest"><span data-i="layers"></span>Save manifest</button>

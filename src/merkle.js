@@ -176,6 +176,15 @@ export function parseDocument(text) {
   };
 }
 
+// With an independent root and every file, no publisher-provided JSON is necessary.
+// A mismatch in this mode cannot isolate which file changed.
+export function inspectRoot(tree, trustedRoot = '') {
+  const anchor = trustedRoot.trim() ? rootHex(trustedRoot) : null;
+  const verdict = !anchor ? 'unanchored' : anchor === tree.root ? 'verified' : 'different-root';
+  const rows = tree.files.map(actual => ({ name:actual.name, actual, status:'included' }));
+  return { format:'rootfold-report-v1', mode:'root-only', verdict, root:tree.root, trustedRoot:anchor, rows };
+}
+
 export function inspect(tree, supplied, trustedRoot = '') {
   if (supplied.length) validateNames(supplied);
   const actual = new Map(supplied.map(record).map(item => [item.name, item]));
@@ -189,6 +198,19 @@ export function inspect(tree, supplied, trustedRoot = '') {
   });
   for (const file of actual.values()) {
     rows.push({ name: file.name, status: 'extra', expected: null, actual: file });
+  }
+  // Offer a rename hint only for one unambiguous digest, never as a match.
+  const extraByDigest = new Map();
+  const key = f => f.size + ':' + f.sha256;
+  for (const row of rows) {
+    if (row.status !== 'extra') continue;
+    const k = key(row.actual);
+    extraByDigest.set(k,extraByDigest.has(k) ? null : row.name);
+  }
+  for (const row of rows) {
+    if (row.status !== 'missing') continue;
+    const match = extraByDigest.get(key(row.expected));
+    if (match) row.sameContentAs = match;
   }
   const same = rows.every(row => row.status === 'matched');
   const verdict = anchor && anchor !== tree.root ? 'different-root'

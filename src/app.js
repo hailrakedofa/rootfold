@@ -1,4 +1,4 @@
-import { build, hashFiles, inspect, parseDocument, trace, rootHex, MAX_FILES, MAX_JSON, validateNames } from './merkle.js';
+import { build, hashFiles, inspect, inspectRoot, parseDocument, trace, rootHex, MAX_FILES, MAX_JSON, validateNames } from './merkle.js';
 import { examples, changedName } from './demo.js';
 import { chart, displayOrder } from './chart.js';
 import { fileIcon, icon } from './icons.js';
@@ -29,7 +29,7 @@ const current = () => states[mode];
 const checking = () => mode === 'verify';
 
 function blank() {
-  return { tree:null, selected:null, sample:false, actual:[], anchor:'', docName:'', changed:false };
+  return { tree:null, selected:null, sample:false, actual:[], anchor:'', docName:'', changed:false, direct:false };
 }
 
 function notify(text) {
@@ -96,7 +96,7 @@ function demoCheck(changed) {
 }
 
 function chooseFiles() {
-  if (checking() && !current().tree) return $('document').click();
+  if (checking() && !current().tree && !current().direct) return $('document').click();
   $('files').click();
 }
 
@@ -117,7 +117,7 @@ function loadJSON(file) {
 function accept(input) {
   if (!input.length || pending) return;
   const files = Array.from(input);
-  if (checking() && !current().tree) {
+  if (checking() && !current().tree && !current().direct) {
     if (files.length !== 1) return warn('First choose one proof or manifest JSON file.');
     return loadJSON(files[0]);
   }
@@ -128,7 +128,9 @@ function accept(input) {
     const state = current();
     if (checking()) {
       state.actual = [];
+      if (state.direct) state.tree = null;
       const records = await hashFiles(files,progress,signal);
+      if (state.direct) state.tree = build(records);
       state.actual = records;
       state.selected = null;
     } else {
@@ -160,7 +162,8 @@ function updateReport() {
     'Prefilled only for this example.' : 'Get it from a separate, trusted source.');
   show('result',false);
   if (!state.tree) return;
-  report = inspect(state.tree,state.actual,bad ? '' : state.anchor);
+  report = state.direct ? inspectRoot(state.tree,bad ? '' : state.anchor)
+    : inspect(state.tree,state.actual,bad ? '' : state.anchor);
   const checkingFiles = state.actual.length > 0;
   const mismatched = report.verdict === 'different-root';
   if (!checkingFiles && !mismatched) return;
@@ -168,7 +171,8 @@ function updateReport() {
   let heading, details;
   if (mismatched) {
     heading = 'Different root';
-    details = 'This document does not match your independent root. Do not rely on its file list.';
+    details = state.direct ? 'The full set differs. Check the file names and contents. A manifest can identify individual differences.' :
+      'This document does not match your independent root. Do not rely on its file list.';
   } else if (report.verdict === 'different-files') {
     const stats = ['changed','missing','extra','matched'].map(s => [s,report.rows.filter(r=>r.status===s).length]);
     const count = stats.slice(0,3).reduce((sum,entry)=>sum+entry[1],0);
@@ -177,7 +181,7 @@ function updateReport() {
       (state.sample ? '. One value in frame 23 was edited.' : !report.trustedRoot ? '. Root not confirmed.' : '.');
   } else if (report.verdict === 'unanchored') {
     tone = 'wait';
-    heading = 'Files match the document, not yet verified';
+    heading = state.direct ? 'Root computed, not yet verified' : 'Files match the document, not yet verified';
     details = 'Paste the publisher’s root from an independent source to finish verification.';
   } else {
     tone = 'ok';
@@ -199,25 +203,27 @@ function render() {
   $('create').setAttribute('aria-pressed',String(!verify));
   $('verify').setAttribute('aria-pressed',String(verify));
   set('heading',verify ? 'Check a delivery.' : 'Many files, one fingerprint.');
-  set('subheading',verify ?
+  set('subheading',state.direct ? 'Rebuild the root from every file and compare it to a reference you trust.' : verify ?
     (state.sample ? 'Test a one-value edit, then restore the original and compare both roots.' :
       'Match your files to a proof and a root you trust.') :
     'Prove a file belongs to a set without handing over the rest.');
   show('setup',verify);
   show('result',false);
-  show('choose',!verify || state.sample || tree);
-  show('demo',state.sample || !tree);
+  show('choose',!verify || state.sample || state.direct || tree);
+  show('demo',state.sample || (!tree && !state.direct));
+  show('direct',verify && !state.direct && !tree);
   if (!verify) {
     label('choose','plus',!tree || state.sample ? 'Choose files' : 'Add files');
     label('demo',state.sample?'swap':'layers',state.sample?'Try a change':'Load sample');
   } else {
     label('choose',state.sample?'folder':'x',state.sample?'Check your files':'Start over');
     label('demo','swap',!state.sample ? 'Try the demo' : state.changed ? 'Restore original' : 'Try a change');
-    label('load','upload',state.sample?'Sample manifest':tree?'Replace JSON':'Open JSON');
+    set('source-label',state.direct?'Whole set mode':'Proof or manifest');
+    label('load','upload',state.direct?'Use JSON':state.sample?'Sample manifest':tree?'Replace JSON':'Open JSON');
     $('load').title = state.docName;
     label('compare','folder',state.sample?'Sample files':state.actual.length?'Replace files':'Choose files');
     $('load').disabled = state.sample;
-    $('compare').disabled = !tree || state.sample;
+    $('compare').disabled = (!tree && !state.direct) || state.sample;
     $('anchor').value = state.anchor;
     $('anchor').readOnly = state.sample;
     updateReport();
@@ -225,11 +231,11 @@ function render() {
   show('board',!!tree);
   show('empty',!tree);
   if (!tree) {
-    set('empty-title',verify ? 'Open a proof or manifest' : 'Drop files here');
-    set('empty-copy',verify ?
-      'Start with the Rootfold JSON from the publisher. The independent root is never taken from the document.' :
+    set('empty-title',state.direct ? 'Select the entire delivery' : verify ? 'Open a proof or manifest' : 'Drop files here');
+    set('empty-copy',state.direct ? 'Without JSON, Rootfold can compare a whole set to the independent root, but cannot tell which file changed.' :
+      verify ? 'Start with a Rootfold JSON file from the publisher. Have only the root? Check the complete set without JSON.' :
       'Choose up to ' + MAX_FILES + ' unique names. File contents stay on this device.');
-    set('empty-action',verify?'Choose JSON':'Choose files');
+    set('empty-action',verify && !state.direct?'Choose JSON':'Choose files');
     rows = [];
     $('file-list').replaceChildren();
     $('chart').replaceChildren();
@@ -240,7 +246,8 @@ function render() {
   const order = displayOrder(tree);
   if (verify) {
     const byName = new Map(report.rows.map(r => [r.name,r]));
-    rows = order.map(f => byName.get(f.name)).concat(report.rows.filter(r=>!r.expected));
+    rows = order.map(f => byName.get(f.name)).concat(report.rows.filter(r=>r.status === 'extra'));
+    if (state.direct) rows = rows.map(r=>({...r,expected:r.actual}));
     if (!state.actual.length) rows = rows.map(r=>({...r,status:'waiting'}));
   } else {
     rows = order.map(f=>({ name:f.name, expected:f, actual:null, status:'ready' }));
@@ -251,9 +258,9 @@ function render() {
   show('example',state.sample);
   show('reset',!verify && !state.sample);
   show('sample-file',state.sample && !verify);
-  set('hint',verify ? (!tree.manifest ? 'Single-file proof' : 'Full manifest') :
+  set('hint',state.direct?'All files · no JSON':verify ? (!tree.manifest ? 'Single-file proof' : 'Full manifest') :
     state.sample ? 'Select a file to follow its path.' : 'Drop more files or select a row.');
-  if (verify && !state.sample) $('hint').textContent += ' · ' + state.docName;
+  if (verify && !state.sample && !state.direct) $('hint').textContent += ' · ' + state.docName;
   const list = $('file-list');
   list.innerHTML = rows.map((r,i) => {
     const name = escape(r.name);
@@ -287,7 +294,9 @@ function paintPath() {
   $('diagram').classList.toggle('different',changed || !row.expected);
   set('map-name',changed ? 'RECALCULATED PATH' : absent ? 'EXPECTED PATH' : 'INCLUSION PATH');
   set('key-label',changed?'Changed path':absent?'Expected path':'Selected path');
-  set('root-name',verify?'DOCUMENT ROOT':'MERKLE ROOT');
+  set('root-name',state.direct?'LOCAL ROOT':verify?'DOCUMENT ROOT':'MERKLE ROOT');
+  show('recomputed',changed);
+  set('alternate',changed ? trace(row.actual,tree.proofFor(row.name).proof).at(-1) : '');
   set('root',tree.root);
   show('copy',!verify);
   show('proof',!verify);
@@ -299,8 +308,9 @@ function paintPath() {
     set('steps',(state.sample?'Sample · ':'') + plural(proof.proof.length,'step'));
     show('sibling-label',proof.proof.length>0);
     $('chart').innerHTML = chart(tree,row);
-    set('advice',changed ?
-      'This copy produces a different root. Inspect the path to compare each hash.' :
+    set('advice',state.direct ? 'This path is built from your local files only. Compare the complete root above.' :
+      row.sameContentAs ? 'Same bytes under another name: ' + row.sameContentAs + '. Restore the original name, then check again.' :
+      changed ? 'Replacing just this file changes the root. Inspect the path to compare each hash.' :
       absent ? 'This is the path in the document. No local copy matched this name yet.' :
       verify ? 'The path checks membership. Only an independent root establishes a reference.' :
       'A proof lists just the selected file. The manifest lists every file. Share the root separately.');
@@ -370,7 +380,8 @@ function detail() {
   const step = (title,content) => '<div class="hash-step"><h3>' + title + '</h3>' + content + '</div>';
   const doc = state.tree.manifest ? 'manifest' : 'proof';
   const body = '<h3><bdi>' + escape(row.name) + '</bdi></h3><p>' +
-    (different ? 'The recorded hash is shown first. The edited file changes every parent above its leaf, even if its size is identical.' :
+    (state.direct ? 'Calculated from local files only. These hashes do not independently verify a file without the publisher’s root.' :
+      different ? 'The recorded hash is shown first. The edited file changes every parent above its leaf, even if its size is identical.' :
       actual ? 'Local file hashes match this ' + doc + '. Check the independent root before relying on it.' :
       checking() ? 'Showing the expected path only. No local copy was checked for this file.' :
       'The name, size and content digest form the leaf. Only the sibling hashes travel with a proof.') + '</p>' +
@@ -393,7 +404,8 @@ function guide() {
     'Send the actual files separately: neither JSON contains the original bytes.</p>' +
     '<h3>Check a download</h3><p>Switch to Verify files. Open the JSON, paste a root from a separate source you trust ' +
     '(for example a signed release or a known contract), then choose the original file or the complete set. ' +
-    'Selecting new copies replaces the previous batch. Select a row and inspect its path to diagnose differences.</p>' +
+    'Selecting new copies replaces the previous batch. Select a row and inspect its path to diagnose differences. ' +
+    'If you have the complete file set and an independent root but no JSON, choose Check without JSON. A mismatch in this mode cannot pinpoint the changed file.</p>' +
     '<h3>Know the limits</h3><p>Anyone can make a new file and a matching proof. Do not take the root from the same ' +
     'document as your only evidence. A match is not proof of authorship, safety or publication time.</p>' +
     '<p>Only file names, sizes and contents are committed. Names are case-sensitive and Unicode NFC-normalized. ' +
@@ -415,6 +427,12 @@ listen('dismiss',()=>warn());
 listen('reset',clearWorkspace);
 listen('choose',()=> checking() ? clearWorkspace() : chooseFiles());
 listen('empty-action',chooseFiles);
+listen('direct',()=>{
+  states.verify = { ...blank(), direct:true, anchor:states.verify.anchor };
+  warn();
+  render();
+  $('anchor').focus();
+});
 listen('load',()=>$('document').click());
 listen('compare',chooseFiles);
 listen('demo',()=>{
@@ -476,7 +494,7 @@ let dragDepth = 0;
 document.addEventListener('dragenter',e=>{
   if (!e.dataTransfer.types.includes('Files') || pending || $('details').open) return;
   dragDepth++;
-  set('drop-label',checking() && !current().tree ? 'Drop a proof or manifest' :
+  set('drop-label',checking() && !current().tree && !current().direct ? 'Drop a proof or manifest' :
     checking() ? 'Replace local copies' : 'Add files to your set');
   show('drop',true);
 });

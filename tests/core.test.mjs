@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import {
   normalizedName, rootHex, hashFiles, CHUNK, MAX_FILES, MAX_JSON,
-  leaf, pair, build, trace, parseDocument, inspect
+  leaf, pair, build, trace, parseDocument, inspect, inspectRoot
 } from '../src/merkle.js';
 
 const sha = s => '0x' + createHash('sha256').update(s).digest('hex');
@@ -136,6 +136,7 @@ test('detect changed bytes, missing and unexpected files, including a rename', (
   const others = input.slice(2).concat(rec(input[0].name,'tampered'),rec('renamed.txt','sample:1'));
   const report = inspect(tree, others, anchor);
   assert.equal(report.verdict,'different-files');
+  assert.equal(report.rows[1].sameContentAs,'renamed.txt');
   assert.deepEqual(report.rows.map(row => row.status),['changed','missing','matched','matched','matched','extra']);
   assert.notEqual(trace(others.at(-2),tree.proofFor(input[0].name).proof).at(-1),anchor);
   assert.equal(inspect(tree,input.concat(rec('extra','')),anchor).verdict,'different-files');
@@ -149,4 +150,18 @@ test('a changed document with its own matching files still fails a pinned refere
 test('root input tolerates prefix and case, never guessing truncated values', () => {
   assert.equal(rootHex(' '+anchor.substring(2).toUpperCase()+' '),anchor);
   for (const bad of ['','0x','z'.repeat(64),'0x123',anchor + '0',anchor.slice(0,-1)]) assert.throws(() => rootHex(bad));
+});
+
+test('root-only comparison does not use a self-referential file match', () => {
+  assert.equal(inspectRoot(tree).verdict,'unanchored');
+  assert.equal(inspectRoot(tree,anchor).verdict,'verified');
+  const report = inspectRoot(build(input.slice(1)),anchor);
+  assert.equal(report.verdict,'different-root');
+  assert.ok(report.rows.every(row=>row.status === 'included' && !row.expected));
+});
+
+test('multiple possible renames never create a misleading match', () => {
+  const report = inspect(tree,[...input.slice(1),rec('x','sample:0'),rec('y','sample:0')],anchor);
+  assert.equal(report.verdict,'different-files');
+  assert.equal(report.rows[0].sameContentAs,undefined);
 });

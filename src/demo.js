@@ -15,7 +15,7 @@ export function examples(changed = false) {
     sample('orbit-track.svg', drawing(16)),
     sample('exposure.csv','frame,seconds\n'+csv(60,i => i+','+(i+1)*15)),
     sample('field-notes.txt','Rootfold sample collection\n\nA fictional set of observations for exploring how the tree works. No measured data.\n'),
-    sample('catalog.json',JSON.stringify(Array.from({length:31},(_,i)=>({object:'RF-'+i,x:Math.sin(i),y:Math.cos(i)})),null,2)),
+    sample('catalog.json',JSON.stringify(Array.from({length:31},(_,i)=>({object:'RF-'+i,x:Number(wave(i,1)),y:Number(wave(i+1.57,1))})),null,2)),
     sample('session.json',JSON.stringify({title:'Quiet sky',source:'simulated',frames:60},null,2)),
     sample(changedName,'frame,magnitude\n'+csv(60,i => i+','+(i===23 && changed?'9.8142':wave(i/10,3.1)))),
     sample('spectrum.csv','nm,flux\n'+csv(180,i => i+400+','+wave(i/8,13)))

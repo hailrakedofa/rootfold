@@ -185,6 +185,9 @@ footer .ico { width:14px; height:14px }
 #anchor[aria-invalid=true]+small { color:#a53920 }
 #empty { text-align:center; border:1.5px dashed #becfc1; border-radius:17px; padding:78px 18px; color:#476256; background:#fafbf8 }
 #empty>.ico,#drop>.ico { width:40px; height:40px; margin-bottom:20px }
+.start { justify-content:center; flex-wrap:wrap; gap:17px }
+#recomputed { color:#883a1a; margin-bottom:12px }
+#alternate { margin-top:5px; font-size:clamp(12px,1.05vw,14px) }
 #empty h2 { font-size:23px; color:var(--ink) }
 #empty p { max-width:460px; margin:12px auto 26px }
 #result,#busy,#error { background:#fff3e7; border:1px solid #eed3b7; border-radius:13px; color:#803916; margin-bottom:16px; gap:14px; padding:13px 18px }

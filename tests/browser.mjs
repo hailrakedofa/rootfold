@@ -103,6 +103,7 @@ try {
   equal(problem.actual.size,problem.expected.size,'Same-size edit must still be detected');
   await click(p,'inspect');
   equal(await p.locator('.bad-hash').count(),5);
+  equal(await txt(p,'alternate'),await p.locator('.bad-hash').last().textContent());
   ok(await p.locator('.bad-hash').last().textContent()!==originalRoot);
   await click(p,'close');
   for (const [w,h] of views) await checkDisplay(p,w,h);
@@ -162,6 +163,7 @@ try {
   await select(q,'files',[...fixture.slice(1),file('renamed.csv',fixture[0].buffer)]);
   equal(await q.locator('.missing').count(),1);
   equal(await q.locator('.extra').count(),1);
+  ok((await txt(q,'advice')).includes('renamed.csv'));
   await q.locator('.extra .file').click();
   equal(await visible(q,'inspect'),false);
   ok((await txt(q,'chart')).includes('Not in this document'));
@@ -181,6 +183,22 @@ try {
   await select(q,'document',file('large.json',' '.repeat(1024*1024+1)));
   ok((await txt(q,'problem')).includes('1 MiB'));
 
+  await click(q,'direct');
+  await by(q,'anchor').fill('');
+  await select(q,'files',fixture);
+  equal(await txt(q,'verdict'),'Root computed, not yet verified');
+  equal(await txt(q,'root'),root);
+  equal(await q.locator('.file').count(),fixture.length);
+  await by(q,'anchor').fill(root);
+  equal(await txt(q,'verdict'),'Verified against your root');
+  equal(payload(await download(q,'save-report')).mode,'root-only');
+  await select(q,'files',fixture.slice(1));
+  equal(await txt(q,'verdict'),'Different root');
+  equal(await txt(q,'root-name'),'LOCAL ROOT');
+  await select(q,'document',singleFile);
+  equal(await txt(q,'root-name'),'DOCUMENT ROOT');
+  await select(q,'files',fixture[1]);
+  equal(await txt(q,'verdict'),'Verified against your root');
   await click(q,'create');
   await select(q,'files',file('<img onerror=alert(1)>.txt','hi'));
   equal(await q.locator('#file-list img').count(),0);
@@ -211,6 +229,20 @@ try {
   await done(q);
   equal(await txt(q,'root'),retained);
   equal(await q.locator('.file').count(),1);
+  await click(q,'reset');
+  await q.evaluate(()=>{
+    const dt = new DataTransfer();
+    for (let i=0;i<1024;i++) dt.items.add(new File(['v'+i],'leaf-'+i+'.txt'));
+    document.dispatchEvent(new DragEvent('drop',{dataTransfer:dt,cancelable:true,bubbles:true}));
+  });
+  await done(q);
+  equal(await q.locator('.file').count(),1024);
+  equal(await q.locator('#chart .node.sibling').count(),10);
+  const batch = await download(q,'manifest');
+  equal(parseDocument(batch.buffer.toString()).files.length,1024);
+  await select(q,'files',[file('overflow.txt','x')]);
+  ok((await txt(q,'problem')).includes('1024'));
+  equal(await q.locator('.file').count(),1024);
   equal(await q.evaluate(()=>[localStorage.length, sessionStorage.length]),[0,0]);
   equal(requests,[],'No external page requests');
   equal(errors,[],'No browser errors');
