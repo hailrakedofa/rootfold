@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-__CSP__'; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Build a Merkle proof for a digital download or check a complete file delivery against an Ethereum-compatible root, in your browser without uploads.">
+<meta name="theme-color" content="#f7f8f3">
+<title>Rootfold · Offline Merkle proof generator and file integrity checker</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect width='36' height='36' rx='9' fill='%230e332d'/%3E%3Cpath d='M7 9l11 11L29 9M18 6v22M7 18l11 11 11-11' stroke='%23d0ff8c' stroke-width='3' fill='none'/%3E%3C/svg%3E">
+<style>__STYLE__</style>
+</head>
+<body>
+<header class="mast">
+  <div class="wrap mast-inner">
+    <div class="brand">
+      <svg aria-hidden="true" viewBox="0 0 36 36" width="36" height="36" fill="none"><rect width="36" height="36" rx="10" fill="#103831"/><path d="M7 9l11 11L29 9M18 6v22M7 18l11 11 11-11" stroke="#d0ff8c" stroke-width="2.7"/></svg>
+      Rootfold
+    </div>
+    <nav aria-label="Workspace">
+      <button id="create" aria-pressed="true"><span data-i="layers"></span>Create proof</button>
+      <button id="verify" aria-pressed="false"><span data-i="verify"></span>Verify files</button>
+    </nav>
+    <div class="end"><div class="privacy"><span data-i="lock"></span>Local only</div><button id="guide" class="ghost"><span data-i="help"></span>Guide</button></div>
+  </div>
+</header>
+<main class="wrap" id="workspace">
+  <section class="intro">
+    <div>
+      <h1 id="heading">Many files, one fingerprint.</h1>
+      <p id="subheading">Prove a file belongs to a set without handing over the rest.</p>
+    </div>
+    <div class="actions intro-actions">
+      <button class="outline" id="demo"><span data-i="swap"></span>Try a change</button>
+      <button class="solid" id="choose"><span data-i="plus"></span>Choose files</button>
+    </div>
+  </section>
+  <section id="setup" aria-label="Verification inputs" hidden>
+    <div class="step">
+      <span class="step-num">1</span>
+      <div><label for="load" id="source-label">Proof or manifest</label><button id="load" class="outline"><span data-i="upload"></span>Open JSON</button></div>
+    </div>
+    <div class="step pin">
+      <span class="step-num">2</span>
+      <div>
+        <label for="anchor">Independent root</label>
+        <input id="anchor" type="text" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" maxlength="100" placeholder="0x… from the publisher" aria-describedby="anchor-note">
+        <small id="anchor-note">Get it from a separate, trusted source.</small>
+      </div>
+    </div>
+    <div class="step">
+      <span class="step-num">3</span>
+      <div><label for="compare">Local copies</label><button id="compare" class="solid"><span data-i="folder"></span>Choose files</button></div>
+    </div>
+  </section>
+  <section id="busy" aria-live="polite" hidden>
+    <div><span id="working"></span><progress id="progress" max="1" value="0"></progress></div>
+    <button id="cancel" class="outline">Cancel</button>
+  </section>
+  <div id="error" role="alert" hidden><span data-i="alert"></span><span id="problem"></span><button id="dismiss" aria-label="Dismiss message"><span data-i="x"></span></button></div>
+  <section id="result" hidden aria-live="polite">
+    <span id="symbol"></span><div><strong id="verdict"></strong><p id="summary"></p></div>
+    <button class="outline" id="save-report"><span data-i="download"></span>Save report</button>
+  </section>
+  <section id="empty" hidden>
+    <span data-i="folder"></span>
+    <h2 id="empty-title">Drop files here</h2>
+    <p id="empty-copy"></p>
+    <div class="actions start"><button class="outline" id="empty-action">Choose files</button>
+    <button id="direct" class="link-btn" hidden>Check without JSON</button></div>
+  </section>
+  <div id="board">
+    <section class="paper files" aria-label="Files">
+      <div class="files-head">
+        <h2>Files <span id="count"></span></h2>
+        <span id="example">Sample set</span>
+        <button id="reset" class="link-btn" hidden>Clear</button>
+      </div>
+      <div id="file-list" aria-label="Select a file"></div>
+      <div class="list-foot">
+        <span class="list-hint" id="hint"></span>
+        <button class="link-btn" id="sample-file"><span data-i="download"></span>Sample file</button>
+      </div>
+    </section>
+    <section class="visual" aria-label="Merkle tree and downloads">
+      <div class="diagram" id="diagram">
+        <div class="chart-head">
+          <div><span class="eyebrow" id="map-name">INCLUSION PATH</span><h2 id="selection" dir="auto"></h2></div>
+          <span class="pill" id="steps"></span>
+        </div>
+        <div id="chart"></div>
+        <div class="chart-end">
+          <div class="legend">
+            <span class="key active-key" id="key-label">Selected path</span>
+            <span class="key sibling-key" id="sibling-label">Proof hashes</span>
+          </div>
+          <button id="inspect" class="link-btn"><span data-i="inspect"></span>Inspect path<span data-i="right"></span></button>
+        </div>
+      </div>
+      <div class="paper commitment">
+        <div class="root-hash">
+          <div><span class="eyebrow" id="root-name">MERKLE ROOT</span><span class="algo">Keccak-256</span></div>
+          <button id="copy" class="link-btn"><span data-i="copy"></span>Copy root</button>
+        </div>
+        <code id="root" dir="ltr"></code>
+        <div id="recomputed" hidden><span class="eyebrow">WITH THIS COPY INSTEAD</span><code id="alternate" dir="ltr"></code></div>
+        <div class="actions share">
+          <button class="solid" id="proof"><span data-i="download"></span>Save file proof</button>
+          <button class="outline" id="manifest"><span data-i="layers"></span>Save manifest</button>
+        </div>
+        <p id="advice"></p>
+      </div>
+    </section>
+  </div>
+  <footer>
+    <span><span data-i="lock"></span>Your files never leave this browser.</span>
+    <span>Rootfold 1.0 <span class="dot">·</span> Ethereum-compatible</span>
+  </footer>
+</main>
+<dialog id="details" aria-labelledby="detail-title">
+  <div class="dialog-head"><h2 id="detail-title"></h2><button class="square" aria-label="Close" id="close"><span data-i="x"></span></button></div>
+  <div id="detail-body"></div>
+</dialog>
+<div id="notice" role="status" aria-live="polite"></div>
+<div id="drop" hidden><span data-i="folder"></span><span id="drop-label"></span></div>
+<input id="files" type="file" hidden multiple>
+<input id="document" type="file" hidden accept=".json,application/json">
+<noscript>Turn on JavaScript to hash files locally. Rootfold never uploads your data.</noscript>
+<script>__SCRIPT__</script>
+</body>
+</html>
