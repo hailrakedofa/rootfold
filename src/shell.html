@@ -60,7 +60,7 @@
   <div id="error" role="alert" hidden><span data-i="alert"></span><span id="problem"></span><button id="dismiss" aria-label="Dismiss message"><span data-i="x"></span></button></div>
   <section id="result" hidden aria-live="polite">
     <span id="symbol"></span><div><strong id="verdict"></strong><p id="summary"></p></div>
-    <button class="outline" id="save-report"><span data-i="download"></span>Save report</button>
+    <button class="outline" id="save-report" title="Includes all rows, even hidden ones"><span data-i="download"></span>Save report</button>
   </section>
   <section id="empty" hidden>
     <span data-i="folder"></span>
@@ -72,11 +72,22 @@
   <div id="board">
     <section class="paper files" aria-label="Files">
       <div class="files-head">
-        <h2>Files <span id="count"></span></h2>
+        <h2>Files <span id="count" aria-live="polite" aria-atomic="true"></span></h2>
         <span id="example">Sample set</span>
         <button id="reset" class="link-btn" hidden>Clear</button>
       </div>
-      <div id="file-list" aria-label="Select a file"></div>
+      <div id="filters" hidden>
+        <label class="find">
+          <span data-i="search"></span>
+          <input id="find" type="search" aria-label="Find files by name" aria-controls="file-list" placeholder="Find a file" autocomplete="off" spellcheck="false" autocapitalize="off" autocorrect="off">
+        </label>
+        <button id="differences" aria-pressed="false" aria-controls="file-list" title="Show only changed, missing and extra files" hidden><span data-i="filter"></span>Differences</button>
+      </div>
+      <div id="no-results" hidden>
+        <p>No files match these filters.</p>
+        <button id="clear-filters" class="link-btn">Show all files</button>
+      </div>
+      <div id="file-list" role="group" aria-label="Select a file"></div>
       <div class="list-foot">
         <span class="list-hint" id="hint"></span>
         <button class="link-btn" id="sample-file"><span data-i="download"></span>Sample file</button>
@@ -106,7 +117,7 @@
         <div id="recomputed" hidden><span class="eyebrow">WITH THIS COPY INSTEAD</span><code id="alternate" dir="ltr"></code></div>
         <div class="actions share">
           <button class="solid" id="proof"><span data-i="download"></span>Save file proof</button>
-          <button class="outline" id="manifest"><span data-i="layers"></span>Save manifest</button>
+          <button class="outline" id="manifest" title="Includes all files, even hidden ones"><span data-i="layers"></span>Save manifest</button>
         </div>
         <p id="advice"></p>
       </div>

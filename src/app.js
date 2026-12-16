@@ -29,7 +29,8 @@ const current = () => states[mode];
 const checking = () => mode === 'verify';
 
 function blank() {
-  return { tree:null, selected:null, sample:false, actual:[], anchor:'', docName:'', changed:false, direct:false };
+  return { tree:null, selected:null, sample:false, actual:[], anchor:'', docName:'', changed:false, direct:false,
+    query:'', differencesOnly:false };
 }
 
 function notify(text) {
@@ -128,6 +129,8 @@ function accept(input) {
     const state = current();
     if (checking()) {
       state.actual = [];
+      state.query = '';
+      state.differencesOnly = false;
       if (state.direct) state.tree = null;
       const records = await hashFiles(files,progress,signal);
       if (state.direct) state.tree = build(records);
@@ -148,7 +151,7 @@ function remove(name) {
   states.create.tree = build(files);
   warn();
   render();
-  $('file-list').querySelector('[aria-pressed="true"]')?.focus();
+  ($('file-list').querySelector('[aria-pressed="true"]') || $('find')).focus();
 }
 
 function updateReport() {
@@ -230,6 +233,7 @@ function render() {
   }
   show('board',!!tree);
   show('empty',!tree);
+  $('find').value = state.query;
   if (!tree) {
     set('empty-title',state.direct ? 'Select the entire delivery' : verify ? 'Open a proof or manifest' : 'Drop files here');
     set('empty-copy',state.direct ? 'Without JSON, Rootfold can compare a whole set to the independent root, but cannot tell which file changed.' :
@@ -254,19 +258,20 @@ function render() {
   }
   if (!rows.some(r => r.name === state.selected))
     state.selected = (rows.find(r=>r.status==='changed') || rows.find(r=>r.status==='missing') || rows[0]).name;
-  set('count',String(rows.length));
+  show('filters',rows.length > 1 || !!state.query);
+  show('differences',rows.some(isDifference) && rows.some(r=>r.status==='matched'));
   show('example',state.sample);
   show('reset',!verify && !state.sample);
-  show('sample-file',state.sample && !verify);
   set('hint',state.direct?'All files · no JSON':verify ? (!tree.manifest ? 'Single-file proof' : 'Full manifest') :
     state.sample ? 'Select a file to follow its path.' : 'Drop more files or select a row.');
   if (verify && !state.sample && !state.direct) $('hint').textContent += ' · ' + state.docName;
   const list = $('file-list');
+  list.classList.toggle('large',rows.length>=100);
   list.innerHTML = rows.map((r,i) => {
     const name = escape(r.name);
     const size = niceSize((r.actual || r.expected).size);
     return '<div class="row ' + r.status + '" data-index="' + i + '">' +
-      '<button class="file" aria-pressed="' + (r.name===state.selected) + '" title="' + name + '">' +
+      '<button class="file" aria-pressed="false" title="' + name + '">' +
       '<span class="num">' + String(i+1).padStart(2,'0') + '</span>' +
       '<span class="kind ' + fileIcon(r.name) + '">' + icon(fileIcon(r.name)) + '</span>' +
       '<bdi>' + name + '</bdi>' +
@@ -274,9 +279,53 @@ function render() {
       '</button>' + (!verify && !state.sample ? '<button class="delete" aria-label="Remove ' +
         name + '" title="Remove file">' + icon('remove') + '</button>' : '') + '</div>';
   }).join('');
-  paintPath();
+  filterList(true);
+}
+
+function isDifference(row) {
+  return ['changed','missing','extra'].includes(row.status);
+}
+
+// Keep the original row indices: diagram ranks, proofs and exports always refer to the full set.
+function filterList(redraw = false) {
+  const state = current();
+  const query = state.query.normalize('NFC').toLowerCase();
+  const previous = state.selected;
+  let first, count = 0, selectedVisible = false;
+  const items = $('file-list').querySelectorAll('.row');
+  for (const [i,row] of rows.entries()) {
+    const hidden = (state.differencesOnly && !isDifference(row)) ||
+      (query.length > 0 && !row.name.toLowerCase().includes(query));
+    if (items[i].hidden !== hidden) items[i].hidden = hidden;
+    if (!hidden) {
+      first ??= row.name;
+      selectedVisible ||= row.name === previous;
+      count++;
+    }
+  }
+  if (!selectedVisible) state.selected = first ?? null;
+  // Avoid announcing the same live-region text again on every keystroke.
+  const total = count===rows.length ? String(count) : count+' of '+rows.length;
+  const action = count===rows.length ? 'Save report' : 'Save full report';
+  if ($('count').textContent !== total) set('count',total);
+  if (checking() && $('save-report').textContent !== action) label('save-report','download',action);
+  $('differences').setAttribute('aria-pressed',String(state.differencesOnly));
+  $('differences').title = state.differencesOnly ? 'Show all statuses' : 'Show only changed, missing and extra files';
+  show('no-results',count===0);
+  if (redraw || state.selected !== previous) paintPath();
+  else revealSelection();
+}
+
+function clearFilters() {
+  current().query = $('find').value = '';
+  current().differencesOnly = false;
+  filterList();
+}
+
+function revealSelection() {
+  const list = $('file-list');
   const active = list.querySelector('[aria-pressed=true]');
-  if (active && (active.offsetTop > list.scrollTop + list.clientHeight || active.offsetTop < list.scrollTop))
+  if (active && (active.offsetTop + active.offsetHeight > list.scrollTop + list.clientHeight || active.offsetTop < list.scrollTop))
     list.scrollTop = Math.max(0,active.offsetTop - 60);
 }
 
@@ -285,24 +334,36 @@ function paintPath() {
   const row = rows.find(r=>r.name===state.selected);
   const tree = state.tree;
   const verify = checking();
-  const changed = row.status === 'changed';
-  const absent = row.status === 'missing' || row.status === 'waiting';
-  for (const [i,button] of $('file-list').querySelectorAll('.file').entries())
-    button.setAttribute('aria-pressed',String(rows[i] === row));
-  set('selection',row.name);
-  $('selection').title = row.name;
-  $('diagram').classList.toggle('different',changed || !row.expected);
-  set('map-name',changed ? 'RECALCULATED PATH' : absent ? 'EXPECTED PATH' : 'INCLUSION PATH');
-  set('key-label',changed?'Changed path':absent?'Expected path':'Selected path');
+  const list = $('file-list');
+  const changed = row?.status === 'changed';
+  list.querySelector('[aria-pressed=true]')?.setAttribute('aria-pressed','false');
+  set('selection',row?.name ?? '');
+  $('selection').title = row?.name ?? '';
+  $('diagram').classList.toggle('different',!!row && (changed || !row.expected));
   set('root-name',state.direct?'LOCAL ROOT':verify?'DOCUMENT ROOT':'MERKLE ROOT');
   show('recomputed',changed);
   set('alternate',changed ? trace(row.actual,tree.proofFor(row.name).proof).at(-1) : '');
   set('root',tree.root);
   show('copy',!verify);
   show('proof',!verify);
+  $('proof').disabled = !row;
+  show('sample-file',!!row && state.sample && !verify);
   show('manifest',!verify);
-  show('inspect',!!row.expected);
-  show('key-label',!!row.expected);
+  show('inspect',!!row?.expected);
+  show('key-label',!!row?.expected);
+  show('steps',!!row);
+  if (!row) {
+    set('map-name','FILE SEARCH');
+    show('sibling-label',false);
+    $('chart').innerHTML = '<div class="absent">' + icon('search') + '<strong>No matching files</strong><p>Change the search or clear the filters.</p></div>';
+    set('advice','Filters only affect the list. The root and any exported '+ (verify?'report':'manifest') +' still cover the full set.');
+    return;
+  }
+  list.children[rows.indexOf(row)].querySelector('.file').setAttribute('aria-pressed','true');
+  revealSelection();
+  const absent = row.status === 'missing' || row.status === 'waiting';
+  set('map-name',changed ? 'RECALCULATED PATH' : absent ? 'EXPECTED PATH' : 'INCLUSION PATH');
+  set('key-label',changed?'Changed path':absent?'Expected path':'Selected path');
   if (row.expected) {
     const proof = tree.proofFor(row.name);
     set('steps',(state.sample?'Sample · ':'') + plural(proof.proof.length,'step'));
@@ -326,6 +387,8 @@ function paintPath() {
 
 function selectRow(i) {
   if (!rows[i]) return;
+  // A click on the full diagram may point outside the filtered list.
+  if ($('file-list').children[i].hidden) clearFilters();
   current().selected = rows[i].name;
   paintPath();
 }
@@ -411,6 +474,10 @@ function guide() {
     '<p>Only file names, sizes and contents are committed. Names are case-sensitive and Unicode NFC-normalized. ' +
     'Paths and timestamps are ignored. A rename appears as a missing name plus an extra one. ' +
     'Reports reveal your local filenames and digests; share them carefully.</p>' +
+    '<h3>Find a file</h3><p>Search by part of a name. Search ignores case, but verification does not. ' +
+    'When a comparison includes matches and differences, select Differences to hide the matches. ' +
+    'Press Enter to focus the selection or Escape to clear the search. Filters never change the root, manifest or report. ' +
+    'A file proof always belongs to the selected row.</p>' +
     '<h3>Works offline</h3><p>Files stay in this tab. No wallet, network, blockchain writes or storage are needed. ' +
     'Closing or reloading clears this workspace. SHA-256 covers the bytes. Double-hashed leaves and sorted Keccak-256 ' +
     'pairs follow OpenZeppelin StandardMerkleTree. Use a trusted copy of this app.</p>');
@@ -467,6 +534,30 @@ $('document').addEventListener('change',e=>{
   loadJSON(e.target.files[0]);
   e.target.value = '';
 });
+$('find').addEventListener('input',()=>{
+  current().query = $('find').value;
+  filterList();
+});
+$('find').addEventListener('keydown',e=>{
+  if (e.isComposing) return;
+  if (e.key==='Escape' && current().query) {
+    e.preventDefault();
+    current().query = $('find').value = '';
+    filterList();
+  }
+  if (e.key==='Enter' || e.key==='ArrowDown') {
+    e.preventDefault();
+    $('file-list').querySelector('[aria-pressed=true]')?.focus();
+  }
+});
+listen('differences',()=>{
+  current().differencesOnly = !current().differencesOnly;
+  filterList();
+});
+listen('clear-filters',()=>{
+  clearFilters();
+  $('find').focus();
+});
 $('file-list').addEventListener('click',e=>{
   const row = e.target.closest('[data-index]');
   if (!row) return;
@@ -480,10 +571,11 @@ $('file-list').addEventListener('keydown',e=>{
   const button = e.target.closest('.file');
   if (!button || !['ArrowUp','ArrowDown','Home','End'].includes(e.key)) return;
   e.preventDefault();
-  const i = Number(button.parentElement.dataset.index);
-  const to = e.key==='End'?rows.length-1:e.key==='Home'?0:i+(e.key==='ArrowUp'?-1:1);
-  const next = $('file-list').querySelectorAll('.file')[to];
-  if (next) { selectRow(to); next.focus(); }
+  const visible = [...$('file-list').querySelectorAll('.row:not([hidden]) .file')];
+  const i = visible.indexOf(button);
+  const to = e.key==='End'?visible.length-1:e.key==='Home'?0:i+(e.key==='ArrowUp'?-1:1);
+  const next = visible[to];
+  if (next) { selectRow(Number(next.parentElement.dataset.index)); next.focus(); }
 });
 $('chart').addEventListener('click',e=>{
   const node = e.target.closest('[data-rank]');
